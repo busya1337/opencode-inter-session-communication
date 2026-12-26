@@ -20,45 +20,70 @@ compatible with the `~/.claude/skills` and `~/.agents/skills` locations.
 
 ## What it covers
 
-- **Fork a session** with `opencode api session.fork` — copies history up to the fork point and
-  inherits the agent and model.
-- **Send messages into a fork** with `tools.opencode.session.prompt` or
-  `POST /api/session/{id}/prompt` (`resume:false` queues without starting execution,
-  `delivery:"steer"` delivers before the next model call). Messages expecting a reply include
-  the sender's session ID (`$OPENCODE_SESSION_ID`) in the text, since OpenCode message metadata
-  is not shown to the model.
-- **Switch a session to another model/provider** with `POST /api/session/{id}/model`, then prompt
-  it with `resume:true` (which starts execution with the session's current model), or run
-  `opencode run -s <id> -m provider/model "message"`.
-- **Message the current session and switch its model mid-turn**, including receiving the steer
-  message on the next model call instead of forking.
+- Fork an existing conversation through its latest recorded boundary
+  or before a specific message.
+- Send instructions to an independent session immediately or after
+  its current work.
+- Leave a message without waking an idle session.
+- Request an explicit reply to the originating session, or collect
+  the answer from the target transcript.
+- Switch an existing session to another provider, model, or variant,
+  including the current conversation during an active turn.
+- Diagnose pending messages, permissions, failed executions, and
+  timeouts.
 
-The full command reference, notes and pitfalls are in [`SKILL.md`](SKILL.md).
+The full commands and operational safeguards are in
+[`SKILL.md`](SKILL.md).
 
 ## Requirements
 
-- OpenCode CLI v2.6.7 (tested version; session API v2; `POST /api/experimental/session/{id}/wait`
-  is experimental) exposing `opencode api`, `opencode run`, `opencode models`.
-- A shell environment where `$OPENCODE_SESSION_ID` is set to the current session ID (standard in
-  OpenCode agent shells).
+- OpenCode V2 with the session API and CLI commands `opencode api`,
+  `opencode run`, and `opencode models`.
+- Tested against OpenCode v2.6.7.
+- Access to the same OpenCode server as the target session.
+- `$OPENCODE_SESSION_ID` for shell operations that identify the
+  current conversation.
+- Optional: `jq` for dynamic JSON examples and `timeout` for bounded
+  shell waits.
+
+The session API and experimental wait endpoint can change between
+OpenCode versions. Inspect the running server's specification with:
+
+```sh
+opencode api get /openapi.json
+```
 
 ## Verified behavior
 
-Checked on 2026-12-26 against the local OpenCode server:
+On OpenCode v2.6.7:
 
-- `session.fork` returns a new session ID with the copied context.
-- `resume:false` queues a message without starting the agent; `resume:true` starts a turn.
-- `opencode run -s <id> -m openai/gpt-5.6-luna "..."` switches the session model and replies from
-  the new model.
-- Steering a message into the current session while switching its model to
-  `opencode-go/beam-contributor` made the next step of the same turn respond from the new model.
+- `session.fork` returns a new independent session and supports an
+  exclusive `before` boundary.
+- Pending inbox messages alone do not make a session forkable.
+- `resume:false` does not wake an idle session. An already-running
+  agent can still consume the message.
+- Steering messages can overtake queued messages. Queued messages
+  are delivered one at a time.
+- The built-in cross-session prompt tool supplies sender-session
+  context. Raw API callers can include the return address explicitly.
+- Switching a model updates the persistent session selection.
+  Requests already in flight continue on their original model.
+- `opencode run -s ... -m ...` can switch the model and run a prompt.
+- Waiting for the agent to stop does not establish task success.
 
-## Notes
+## Safety and limitations
 
-- These are live-session operations: a fork or a switched model can run a second agent in the
-  same working directory. Use explicit "no tools / do not modify files" probe prompts when
-  testing.
-- Model switching is persistent across turns until switched again.
+- Forks share working files and external resources unless separately
+  isolated. Coordinate parallel writes.
+- A fork does not inherit ownership of existing background jobs or
+  automatically return its final answer to the original.
+- An ordinary prompt can commit a staged revert, even with
+  `resume:false`. Inspect the target before prompting it.
+- Noninteractive `opencode run` may reject permissions or cancel
+  interactive forms. Avoid attaching it to a busy session.
+- Changing providers can transmit existing session context to the
+  selected provider.
+- Model changes persist across turns until changed again.
 
 ## License
 
