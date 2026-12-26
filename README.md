@@ -24,7 +24,9 @@ compatible with the `~/.claude/skills` and `~/.agents/skills` locations.
   inherits the agent and model.
 - **Send messages into a fork** with `tools.opencode.session.prompt` or
   `POST /api/session/{id}/prompt` (`resume:false` queues without starting execution,
-  `delivery:"steer"` delivers before the next model call).
+  `delivery:"steer"` delivers before the next model call). Messages expecting a reply include
+  the sender's session ID (`$OPENCODE_SESSION_ID`) in the text, since OpenCode message metadata
+  is not shown to the model.
 - **Switch a session to another model/provider** with `POST /api/session/{id}/model`, then prompt
   it with `resume:true` (which starts execution with the session's current model), or run
   `opencode run -s <id> -m provider/model "message"`.

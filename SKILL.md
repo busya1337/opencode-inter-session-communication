@@ -54,6 +54,21 @@ Body fields: `text` (required), `resume` (default `true`), `delivery` (`"steer"`
 -d '{"text":"..."}'`) adds a synthetic message: the model reads it as user input, the user did
 not type it, and the transcript marks it as synthetic.
 
+### Identify the sender for replies
+
+Messages carry no sender metadata that the model sees (`metadata` is stored on the message but
+not shown to the model). If you expect a reply, include your own session ID in the message
+text, e.g.:
+
+```text
+[from session $OPENCODE_SESSION_ID] Please check X and reply to this session.
+```
+
+Use `$OPENCODE_SESSION_ID` as the sender ID. The receiving agent can answer by sending a
+message to that session ID (`tools.opencode.session.prompt({ sessionID: "<sender-id>", text: "..." })`
+or `opencode api session.prompt --param sessionID="<sender-id>" -d '{"text":"...","resume":true}'`),
+including its own session ID if it expects a reply back.
+
 Read and wait:
 
 ```sh
