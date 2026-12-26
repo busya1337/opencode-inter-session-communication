@@ -1,89 +1,136 @@
-# OpenCode inter-session communication skill
+# OpenCode inter-session communication skills
 
-An [OpenCode](https://opencode.ai) agent skill for working with several sessions on the same
-server: fork a session, send messages into another session, switch a session to a different
-provider/model and resume it there, and switch the current session's model mid-turn.
+Two [OpenCode](https://opencode.ai) V2 agent skills for coordinating work across sessions:
+
+- **`inter-session-communication`** — fork a conversation, send instructions to another
+  session, collect replies, and switch a session's model/provider (including the current
+  session mid-turn).
+- **`team-lead`** — act as a team lead: formalize a user request into bounded task briefs,
+  start independent worker sessions (which may use their own subagents), receive one
+  `DONE`/`BLOCKED` callback per task, and verify and integrate the results. It depends on
+  `inter-session-communication`.
+
+The full commands, contracts, edge cases, and safeguards are in the skill files:
+[`skills/inter-session-communication/SKILL.md`](skills/inter-session-communication/SKILL.md)
+and [`skills/team-lead/SKILL.md`](skills/team-lead/SKILL.md).
 
 ## Install
 
-Clone this repository into your global OpenCode skills directory, using the skill ID as the
-directory name:
+Clone the repository into a grouping directory under an OpenCode skills source:
 
 ```sh
 git clone https://github.com/busya1337/opencode-inter-session-communication.git \
-  ~/.config/opencode/skills/inter-session-communication
+  ~/.config/opencode/skills/opencode-inter-session-communication
 ```
 
-OpenCode discovers `~/.config/opencode/skills/inter-session-communication/SKILL.md`
-automatically (project-level `.opencode/skills/` works the same way). The skill is also
-compatible with the `~/.claude/skills` and `~/.agents/skills` locations.
+OpenCode discovers both `skills/inter-session-communication/SKILL.md` and
+`skills/team-lead/SKILL.md` automatically. A directory containing `SKILL.md` is one skill
+and OpenCode does not search inside it further, so the repository root must stay a container
+directory without a root `SKILL.md`.
 
-## What it covers
+The same layout works in a project-level `.opencode/skills/` directory (OpenCode searches
+up to six levels down) and in the compatible `~/.claude/skills` and `~/.agents/skills`
+locations.
 
-- Fork an existing conversation through its latest recorded boundary
-  or before a specific message.
-- Send instructions to an independent session immediately or after
-  its current work.
-- Leave a message without waking an idle session.
-- Request an explicit reply to the originating session, or collect
-  the answer from the target transcript.
-- Switch an existing session to another provider, model, or variant,
-  including the current conversation during an active turn.
-- Diagnose pending messages, permissions, failed executions, and
-  timeouts.
+The [skill IDs](https://opencode.ai/docs/skills/) come from the directories directly
+containing `SKILL.md`. From the target project, specify the location explicitly:
 
-The full commands and operational safeguards are in
-[`SKILL.md`](SKILL.md).
+```sh
+opencode api skill.list --param "location[directory]=$PWD"
+```
+
+Check `data[].id` and `path` for both skills. A newly opened location may initially
+return an empty list; check again after OpenCode loads the project. Check each worker
+worktree too: project-local
+skills may be missing or overridden there. Discovery alone does not grant the selected
+agent permission to load the skill.
+
+### Updating from the old single-skill layout
+
+Earlier versions had `SKILL.md` at the repository root and instructed cloning into
+`~/.config/opencode/skills/inter-session-communication`.
+
+- For an existing clone, preserve local edits and run `git pull --ff-only` inside it.
+  Keep the original directory name. Once the old root `SKILL.md` is gone, OpenCode
+  discovers both skills under `skills/*`. No second clone is needed.
+- If you copied the old file manually, back up any customizations outside the skills
+  sources, then replace the standalone installation with the clone above. Avoid duplicate
+  IDs unless you intend to override a skill.
+- To install only one skill, copy its directory from `skills/<skill-id>` into
+  `~/.config/opencode/skills/<skill-id>`. `team-lead` requires
+  `inter-session-communication` to be available to the lead and workers.
+
+## What the skills cover
+
+- **Fork a conversation** through the latest recorded boundary or before a specific message,
+  with explicit boundary semantics and ownership caveats.
+- **Send instructions** immediately (`steer`) or after current work (`queue`), or leave
+  input without waking an idle session (`resume:false`), with accurate delivery semantics.
+- **Request replies** using explicit sender IDs, or read results from a session transcript;
+  avoid acknowledgement loops.
+- **Switch models/providers** on an existing session (including the current session during
+  an active turn) with persistent selection and preflight checks.
+- **Diagnose** pending inbox items, permissions, forms, staged reverts, failed executions,
+  and timeouts.
+- **Team-lead workflow**: task IDs and templates, independent worker sessions, worker-owned
+  subagents, one final callback per task, deduplication, verification, integration, and
+  blocker/escalation handling.
 
 ## Requirements
 
-- OpenCode V2 with the session API and CLI commands `opencode api`,
-  `opencode run`, and `opencode models`.
-- Tested against OpenCode v2.6.7.
-- Access to the same OpenCode server as the target session.
-- `$OPENCODE_SESSION_ID` for shell operations that identify the
-  current conversation.
-- Optional: `jq` for dynamic JSON examples and `timeout` for bounded
-  shell waits.
+- OpenCode V2 with the session API and CLI commands `opencode api`, `opencode run`,
+  `opencode models`; tested against v2.6.7.
+- Access to the same OpenCode server and authentication context as the target sessions.
+- `$OPENCODE_SESSION_ID` for shell operations that identify the current conversation
+  (standard in OpenCode agent shells); Code Mode exposes the `sessionID` global.
+- Optional: `jq` for dynamic JSON examples and `timeout` for bounded shell waits.
+- For `team-lead`: the `inter-session-communication` skill must be installed and available
+  to the lead and every worker session.
 
-The session API and experimental wait endpoint can change between
-OpenCode versions. Inspect the running server's specification with:
-
-```sh
-opencode api get /openapi.json
-```
+The session API and experimental wait endpoint may change between OpenCode versions. Inspect
+the running server's specification with `opencode api get /openapi.json`.
 
 ## Verified behavior
 
 On OpenCode v2.6.7:
 
-- `session.fork` returns a new independent session and supports an
-  exclusive `before` boundary.
-- Pending inbox messages alone do not make a session forkable.
-- `resume:false` does not wake an idle session. An already-running
-  agent can still consume the message.
-- Steering messages can overtake queued messages. Queued messages
-  are delivered one at a time.
-- The built-in cross-session prompt tool supplies sender-session
-  context. Raw API callers can include the return address explicitly.
-- Switching a model updates the persistent session selection.
-  Requests already in flight continue on their original model.
-- `opencode run -s ... -m ...` can switch the model and run a prompt.
-- Waiting for the agent to stop does not establish task success.
+- `session.fork` returns a new independent session and supports an exclusive `before`
+  boundary. Pending inbox messages alone do not make a session forkable.
+- `resume:false` does not wake an idle session, but an already-running agent can still
+  consume the message. Steering can overtake queued messages; queued inputs are delivered
+  one at a time.
+- The built-in cross-session prompt tool supplies sender-session context. Raw API callers
+  must include the return address in the message text themselves.
+- Switching a model updates the persistent session selection. Requests already in flight
+  continue on their original model; a successful selection does not guarantee the provider
+  will accept the next request.
+- `opencode run -s <id> -m provider/model "..."` can switch the model and run a prompt. `-s`
+  can create a missing session, and a noninteractive run may reject permission requests or
+  cancel forms.
+- Waiting for the agent to stop does not establish task success; check the transcript,
+  expected model, and `idle.outcome`.
+
+The `team-lead` workflow is a prompt-level coordination contract built on these verified
+primitives. It has not been live-tested end to end as an isolated two-session workflow.
 
 ## Safety and limitations
 
-- Forks share working files and external resources unless separately
-  isolated. Coordinate parallel writes.
-- A fork does not inherit ownership of existing background jobs or
-  automatically return its final answer to the original.
-- An ordinary prompt can commit a staged revert, even with
-  `resume:false`. Inspect the target before prompting it.
-- Noninteractive `opencode run` may reject permissions or cancel
-  interactive forms. Avoid attaching it to a busy session.
-- Changing providers can transmit existing session context to the
-  selected provider.
+- Forks and independent worker sessions share working files and external resources unless
+  separately isolated; coordinate parallel writes with disjoint ownership or worktrees.
+- A fork does not inherit ownership of existing background jobs, schedules, or subagents and
+  does not automatically return its final answer to the original.
+- An ordinary prompt can commit a staged revert, even with `resume:false`; inspect the target
+  with `session.get` before prompting it.
+- Noninteractive `opencode run` can reject permissions or cancel interactive forms. Avoid
+  attaching it to a busy session or awaiting an interactive decision.
+- Changing providers can transmit existing session context to the selected provider.
 - Model changes persist across turns until changed again.
+- Cross-session tools are for user-authorized workflows; respect permission decisions,
+  subagent-depth limits, and tool restrictions instead of bypassing them through raw APIs.
+- `team-lead`'s "report only when done/blocked" rule is enforced by the worker prompt
+  contract, not by a hard sandbox; a worker can still message early, and callbacks can be
+  prevented by pending permissions/forms, denied skill access, a staged revert or worker
+  failure. An idle lead needs another wake-up to investigate a missing callback.
 
 ## License
 
