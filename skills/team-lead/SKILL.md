@@ -1,6 +1,8 @@
 ---
 name: Team lead
-description: Act as a team lead that turns an explicit user request into bounded task briefs, starts independent worker sessions that may use their own subagents, and receives one DONE or BLOCKED callback per task before verifying and integrating the result. Use ONLY when the user explicitly asks to act as team lead/use the team-lead skill or explicitly asks for independent/separate worker sessions that report back. Never use for ordinary delegation phrases like "supervise/coordinate/lead Luna/Astra", "delegate to Luna/Astra", "use model X", or when built-in subagents suffice.
+description: Explicitly requested team-lead orchestration of independent reporting worker sessions.
+metadata:
+  opencode/autoinvoke: false
 ---
 
 # Team lead (OpenCode)
@@ -15,11 +17,16 @@ grant authorization by itself and it is not a hard execution sandbox.
 
 ## Explicit opt-in only
 
+This skill is hidden from automatic skill discovery (`metadata.opencode/autoinvoke: false`).
+It is normally loaded only when the user explicitly mentions `@team-lead` or explicitly asks
+to load the team-lead skill/ID for team-lead orchestration or independent/separate reporting
+worker sessions. That explicit mention or request is the only authorization.
+
 Do not take the team-lead role or create independent OpenCode sessions on your own initiative.
 Act as team lead only when the user explicitly instructs it with an unambiguous directive, for
 example:
 
-- "act as team lead" / "use the team-lead skill";
+- "@team-lead ..." / "act as team lead" / "use the team-lead skill";
 - "create independent worker sessions and have them report back";
 - "delegate these tasks to separate sessions that report back when done".
 

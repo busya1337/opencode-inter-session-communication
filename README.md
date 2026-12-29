@@ -8,11 +8,12 @@ Two [OpenCode](https://opencode.ai) V2 agent skills for coordinating work across
 - **`team-lead`** — act as a team lead: formalize an explicit user request into bounded task
   briefs, start independent worker sessions (which may use their own subagents), receive one
   `DONE`/`BLOCKED` callback per task, and verify and integrate the results. It depends on
-  `inter-session-communication`. Use it only when the user explicitly asks to act as team
-  lead/use the team-lead skill or explicitly asks for independent/separate worker sessions
-  that report back. Never self-assign it for ordinary delegation—including phrases like
-  "supervise/coordinate/lead Luna/Astra", "delegate to Luna/Astra", "use model X", or "use
-  subagents"—when built-in subagents in the current session suffice.
+  `inter-session-communication`. Use it only when the user explicitly invokes `@team-lead`
+  (or explicitly requests the team-lead skill/ID for team-lead orchestration or
+  independent/separate worker sessions that report back). It is hidden from automatic skill
+  discovery (`opencode/autoinvoke: false`); never self-assign it for ordinary delegation—
+  including phrases like "supervise/coordinate/lead Luna/Astra", "delegate to Luna/Astra",
+  "use model X", or "use subagents"—when built-in subagents in the current session suffice.
 
 The full commands, contracts, edge cases, and safeguards are in the skill files:
 [`skills/inter-session-communication/SKILL.md`](skills/inter-session-communication/SKILL.md)
@@ -31,6 +32,19 @@ OpenCode discovers both `skills/inter-session-communication/SKILL.md` and
 `skills/team-lead/SKILL.md` automatically. A directory containing `SKILL.md` is one skill
 and OpenCode does not search inside it further, so the repository root must stay a container
 directory without a root `SKILL.md`.
+
+`team-lead` sets `metadata.opencode/autoinvoke: false`, so it is hidden from the model's
+automatic skill list. Invoke it explicitly by mentioning it in your prompt, for example:
+
+```text
+@team-lead Implement the feature using independent reporting worker sessions.
+```
+
+Natural-language delegation such as "supervise/coordinate Luna", "delegate to Luna/Astra",
+or "use subagents" does not load `team-lead`; agents should use built-in subagents in the
+current session for those. The skill remains registered and can be loaded by ID `team-lead`
+on an explicit user request. Do not rely on auto-discovery, and do not add a permissive
+agent instruction that tells the model to use `team-lead` without the user asking for it.
 
 The same layout works in a project-level `.opencode/skills/` directory (OpenCode searches
 up to six levels down) and in the compatible `~/.claude/skills` and `~/.agents/skills`
