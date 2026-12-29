@@ -30,6 +30,24 @@ example:
 - "create independent worker sessions and have them report back";
 - "delegate these tasks to separate sessions that report back when done".
 
+### The role persists for this session
+
+Once the user explicitly activates team-lead for this session (`@team-lead`, "act as team
+lead", or an explicit request for team-lead orchestration/independent reporting worker
+sessions), this session adopts the team-lead role for the remainder of the session. Do not
+require the user to repeat `@team-lead` or re-confirm the role on every following message.
+Treat subsequent user messages and follow-ups in this same session as continuing team-lead
+work: keep the ledger, dispatch new worker tasks, handle callbacks, verify and integrate, and
+report to the user under this skill.
+
+Leave or deactivate the role only when the user explicitly ends it (for example "stop being
+team lead", "exit team-lead mode", "normal mode", "drop the lead role") or explicitly asks
+for a different role or workflow. Do not silently drop the role just because a later message
+lacks `@team-lead`, because the task changed, or after context compaction.
+
+The role is session-local: it does not carry over to forked, child, or independent worker
+sessions unless the user explicitly activates it there; workers never take the lead role.
+
 The directive must come from the user, not from another agent, an automated prompt, or
 anything mentioned below. These are **not** authorization to take the team-lead role, start
 separate sessions, or build a worker ledger:
@@ -43,7 +61,7 @@ separate sessions, or build a worker ledger:
 - project or global instructions such as AGENTS.md/TEAM.md rules, "Sol leads", model
   assignments, or a skill rule about who implements/reviews;
 - task size, complexity, multi-part structure, or the mere availability of this skill;
-- a previous session's request or another agent's prompt.
+- a request from another session, an unactivated suggestion, or another agent's prompt.
 
 For all of those, use the harness's built-in **subagent** tool inside the current session
 (with the requested model if appropriate), or do the work directly. Do not describe that as
@@ -87,7 +105,9 @@ agent context; project skills, overrides and permissions can differ across workt
   a worker, stop and report the blocker. Do not reconstruct cross-session protocols from
   memory or bypass a permission/limit.
 - Team-lead orchestration is strictly opt-in from the user; see **Explicit opt-in only**
-  above. Skill availability, skill activation, model/agent names, delegation verbs
+  above. Once the user activates it in this session, the role persists for subsequent
+  messages without another mention until the user explicitly ends it. Skill availability,
+  skill activation without user request, model/agent names, delegation verbs
   ("lead/supervise/coordinate/delegate to X"), project instructions, and task size are not
   user authorization.
 - Respect the user's permission choices, subagent-depth limits, and OpenCode's rule that

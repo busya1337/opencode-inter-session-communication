@@ -43,8 +43,13 @@ automatic skill list. Invoke it explicitly by mentioning it in your prompt, for 
 Natural-language delegation such as "supervise/coordinate Luna", "delegate to Luna/Astra",
 or "use subagents" does not load `team-lead`; agents should use built-in subagents in the
 current session for those. The skill remains registered and can be loaded by ID `team-lead`
-on an explicit user request. Do not rely on auto-discovery, and do not add a permissive
-agent instruction that tells the model to use `team-lead` without the user asking for it.
+on an explicit user request.
+
+Once the user activates `team-lead` in a session (via `@team-lead` or an explicit team-lead
+request), the role persists for that session: subsequent messages and follow-ups continue
+under the team-lead workflow without repeating the mention, until the user explicitly exits
+the role ("stop being team lead", "exit team-lead mode", "normal mode", etc.). The role does
+not carry over to forked or worker sessions.
 
 The same layout works in a project-level `.opencode/skills/` directory (OpenCode searches
 up to six levels down) and in the compatible `~/.claude/skills` and `~/.agents/skills`
