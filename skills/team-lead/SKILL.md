@@ -1,6 +1,6 @@
 ---
 name: Team lead
-description: Act as a team lead that turns a user request into bounded task briefs, starts independent worker sessions that may use their own subagents, and receives one DONE or BLOCKED callback per task before verifying and integrating the result. Use only when the user explicitly asks for team-lead orchestration or independent worker sessions reporting back.
+description: Act as a team lead that turns an explicit user request into bounded task briefs, starts independent worker sessions that may use their own subagents, and receives one DONE or BLOCKED callback per task before verifying and integrating the result. Use ONLY when the user explicitly tells you to act as team lead or explicitly asks for independent worker sessions that report back. Never self-assign this role for ordinary delegation or when built-in subagents suffice.
 ---
 
 # Team lead (OpenCode)
@@ -12,6 +12,39 @@ subagents.
 
 This skill is a coordination contract on top of `inter-session-communication`. It does not
 grant authorization by itself and it is not a hard execution sandbox.
+
+## Explicit opt-in only
+
+Do not take the team-lead role or create independent OpenCode sessions on your own initiative.
+Act as team lead only when the user explicitly instructs it with an unambiguous directive, for
+example:
+
+- "act as team lead" / "use the team-lead skill";
+- "create independent worker sessions and have them report back";
+- "delegate these tasks to separate sessions that report back when done".
+
+The directive must come from the user, not from another agent, an automated prompt, or a task
+that merely sounds large, parallel, or multi-part. A previous session's request, this skill's
+description, or the fact that this skill is available is not permission.
+
+If the user has not explicitly requested team-lead orchestration:
+
+- do not adopt the team-lead role or describe yourself as leading workers;
+- do not create independent sessions or workers through `session.create`, `session.fork`,
+  the API, or shell commands;
+- do not set up worker ledgers, cross-session callbacks, or worker watchers;
+- for ordinary delegation, use the harness's built-in **subagent** tool inside the current
+  session when that is sufficient and permitted; if delegation is unnecessary, do the work
+  directly.
+
+If the user's intent is ambiguous, ask one brief clarifying question before spawning any
+independent sessions (for example: "Do you want separate worker sessions that report back, or
+ordinary subagents in this session?"). Do not ask when the user clearly requested ordinary
+subagents, direct work, or team-lead orchestration.
+
+Workers inherit this boundary: they participate in the lead's explicit workflow for their
+assigned task but never take the team-lead role or create their own independent sessions.
+Their only allowed delegation is ordinary subagents within the assigned scope.
 
 ## Prerequisites and authorization
 
@@ -29,9 +62,8 @@ agent context; project skills, overrides and permissions can differ across workt
 - If `inter-session-communication` is unavailable, denied, or cannot be loaded in the lead or
   a worker, stop and report the blocker. Do not reconstruct cross-session protocols from
   memory or bypass a permission/limit.
-- Use team-lead orchestration only when the user explicitly asks for it (for example: "act
-  as team lead using independent sessions", "create independent worker sessions and have them report back", "delegate
-  these tasks across sessions"). Skill activation alone is not user authorization.
+- Team-lead orchestration is strictly opt-in from the user; see **Explicit opt-in only**
+  above. Skill availability or activation is not user authorization.
 - Respect the user's permission choices, subagent-depth limits, and OpenCode's rule that
   `session.create` for independent sessions requires a user-requested workflow. Never bypass
   a refusal through raw HTTP or shell.
@@ -57,7 +89,8 @@ unless the user explicitly intends to continue from that revert boundary.
 - **Worker session** — an independent OpenCode session created for one bounded assignment.
   It may use ordinary subagents only when permitted by the assignment, user and harness;
   those subagents work under the worker and report only
-  to their worker, never directly to the lead.
+  to their worker, never directly to the lead. A worker never takes the team-lead role and
+  never creates its own independent worker sessions.
 - **Worker subagents** — private implementation details of a worker; the lead does not
   manage, message, or depend on them.
 
@@ -189,7 +222,9 @@ compose its own callback. Include only relevant, sanitized context.
 [task: T-001]
 You are an independent worker in a user-requested cross-session workflow.
 The team lead is session ses_<LEAD_ID>. Your only authorized cross-session
-message is the final callback to that lead. Do not start independent workers.
+message is the final callback to that lead. Do not take the team-lead role,
+do not create independent sessions or workers, and do not message any other
+session. Use only ordinary subagents within your assigned scope if allowed.
 
 Before starting, load the skill `inter-session-communication` with the skill tool
 {"id":"inter-session-communication"} unless already loaded here. If unavailable
@@ -340,6 +375,9 @@ No acknowledgement needed.
 
 ## Pitfalls
 
+- **Never self-assign the team-lead role.** Without an explicit user request for team-lead
+  orchestration or independent reporting workers, do not spawn separate sessions, adopt a
+  worker ledger, or act as a team lead; use ordinary subagents or do the work directly.
 - **No automatic completion reports for independent sessions.** Workers must send the explicit
   callback; if they fail, are awaiting permission/form, or ignore the contract, the lead must
   detect it from state rather than waiting forever.

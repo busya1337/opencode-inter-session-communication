@@ -5,10 +5,12 @@ Two [OpenCode](https://opencode.ai) V2 agent skills for coordinating work across
 - **`inter-session-communication`** — fork a conversation, send instructions to another
   session, collect replies, and switch a session's model/provider (including the current
   session mid-turn).
-- **`team-lead`** — act as a team lead: formalize a user request into bounded task briefs,
-  start independent worker sessions (which may use their own subagents), receive one
+- **`team-lead`** — act as a team lead: formalize an explicit user request into bounded task
+  briefs, start independent worker sessions (which may use their own subagents), receive one
   `DONE`/`BLOCKED` callback per task, and verify and integrate the results. It depends on
-  `inter-session-communication`.
+  `inter-session-communication`. Use it only when the user explicitly asks for team-lead
+  orchestration or independent reporting worker sessions; never self-assign the role for
+  ordinary delegation when built-in subagents suffice.
 
 The full commands, contracts, edge cases, and safeguards are in the skill files:
 [`skills/inter-session-communication/SKILL.md`](skills/inter-session-communication/SKILL.md)
@@ -72,9 +74,11 @@ Earlier versions had `SKILL.md` at the repository root and instructed cloning in
   an active turn) with persistent selection and preflight checks.
 - **Diagnose** pending inbox items, permissions, forms, staged reverts, failed executions,
   and timeouts.
-- **Team-lead workflow**: task IDs and templates, independent worker sessions, worker-owned
-  subagents, one final callback per task, deduplication, verification, integration, and
-  blocker/escalation handling.
+- **Team-lead workflow** (explicit user opt-in only): task IDs and templates, independent
+  worker sessions, worker-owned subagents, one final callback per task, deduplication,
+  verification, integration, and blocker/escalation handling. Agents must not adopt the lead
+  role or spawn independent sessions on their own; ordinary delegation uses subagents in the
+  current session.
 
 ## Requirements
 
@@ -111,7 +115,9 @@ On OpenCode v2.6.7:
   expected model, and `idle.outcome`.
 
 The `team-lead` workflow is a prompt-level coordination contract built on these verified
-primitives. It has not been live-tested end to end as an isolated two-session workflow.
+primitives. A basic end-to-end smoke test (lead → independent worker session → worker's own
+subagent → single `DONE` callback → lead verification) passed on 2026-12-27; `BLOCKED`,
+timeout, and parallel-worker paths were not tested.
 
 ## Safety and limitations
 
@@ -127,6 +133,10 @@ primitives. It has not been live-tested end to end as an isolated two-session wo
 - Model changes persist across turns until changed again.
 - Cross-session tools are for user-authorized workflows; respect permission decisions,
   subagent-depth limits, and tool restrictions instead of bypassing them through raw APIs.
+- The `team-lead` role is strictly opt-in from the user. Without an explicit request for
+  team-lead orchestration or independent reporting worker sessions, an agent must not take
+  the lead role, spawn separate sessions/workers, or set up a worker ledger; it should use
+  ordinary subagents or direct work instead.
 - `team-lead`'s "report only when done/blocked" rule is enforced by the worker prompt
   contract, not by a hard sandbox; a worker can still message early, and callbacks can be
   prevented by pending permissions/forms, denied skill access, a staged revert or worker
