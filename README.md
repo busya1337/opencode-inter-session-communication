@@ -8,9 +8,11 @@ Two [OpenCode](https://opencode.ai) V2 agent skills for coordinating work across
 - **`team-lead`** — act as a team lead: formalize an explicit user request into bounded task
   briefs, start independent worker sessions (which may use their own subagents), receive one
   `DONE`/`BLOCKED` callback per task, and verify and integrate the results. It depends on
-  `inter-session-communication`. Use it only when the user explicitly asks for team-lead
-  orchestration or independent reporting worker sessions; never self-assign the role for
-  ordinary delegation when built-in subagents suffice.
+  `inter-session-communication`. Use it only when the user explicitly asks to act as team
+  lead/use the team-lead skill or explicitly asks for independent/separate worker sessions
+  that report back. Never self-assign it for ordinary delegation—including phrases like
+  "supervise/coordinate/lead Luna/Astra", "delegate to Luna/Astra", "use model X", or "use
+  subagents"—when built-in subagents in the current session suffice.
 
 The full commands, contracts, edge cases, and safeguards are in the skill files:
 [`skills/inter-session-communication/SKILL.md`](skills/inter-session-communication/SKILL.md)
@@ -133,10 +135,11 @@ timeout, and parallel-worker paths were not tested.
 - Model changes persist across turns until changed again.
 - Cross-session tools are for user-authorized workflows; respect permission decisions,
   subagent-depth limits, and tool restrictions instead of bypassing them through raw APIs.
-- The `team-lead` role is strictly opt-in from the user. Without an explicit request for
-  team-lead orchestration or independent reporting worker sessions, an agent must not take
-  the lead role, spawn separate sessions/workers, or set up a worker ledger; it should use
-  ordinary subagents or direct work instead.
+- The `team-lead` role is strictly opt-in from the user. Without an explicit request for the
+  team-lead role or independent/separate reporting worker sessions, an agent must not take
+  the lead role, spawn separate sessions/workers, or set up a worker ledger. Requests to
+  "lead/supervise/coordinate/delegate to Luna/Astra" or to use a named model/agent are
+  ordinary subagent delegation (or direct work), not team-lead authorization.
 - `team-lead`'s "report only when done/blocked" rule is enforced by the worker prompt
   contract, not by a hard sandbox; a worker can still message early, and callbacks can be
   prevented by pending permissions/forms, denied skill access, a staged revert or worker

@@ -1,6 +1,6 @@
 ---
 name: Team lead
-description: Act as a team lead that turns an explicit user request into bounded task briefs, starts independent worker sessions that may use their own subagents, and receives one DONE or BLOCKED callback per task before verifying and integrating the result. Use ONLY when the user explicitly tells you to act as team lead or explicitly asks for independent worker sessions that report back. Never self-assign this role for ordinary delegation or when built-in subagents suffice.
+description: Act as a team lead that turns an explicit user request into bounded task briefs, starts independent worker sessions that may use their own subagents, and receives one DONE or BLOCKED callback per task before verifying and integrating the result. Use ONLY when the user explicitly asks to act as team lead/use the team-lead skill or explicitly asks for independent/separate worker sessions that report back. Never use for ordinary delegation phrases like "supervise/coordinate/lead Luna/Astra", "delegate to Luna/Astra", "use model X", or when built-in subagents suffice.
 ---
 
 # Team lead (OpenCode)
@@ -23,11 +23,28 @@ example:
 - "create independent worker sessions and have them report back";
 - "delegate these tasks to separate sessions that report back when done".
 
-The directive must come from the user, not from another agent, an automated prompt, or a task
-that merely sounds large, parallel, or multi-part. A previous session's request, this skill's
-description, or the fact that this skill is available is not permission.
+The directive must come from the user, not from another agent, an automated prompt, or
+anything mentioned below. These are **not** authorization to take the team-lead role, start
+separate sessions, or build a worker ledger:
 
-If the user has not explicitly requested team-lead orchestration:
+- delegation verbs without "team lead"/"separate workers", especially with a named
+  model/agent: "руководи/координируй/направляй Luna", "supervise/coordinate/lead Luna or
+  Astra", "delegate this to Luna", "use Luna/Astra", "ask/have <model/agent> implement or
+  review X", "consult Astra";
+- mentioning a model or subagent name (Luna, Astra, beam, iceman, etc.), "work in parallel",
+  or "use subagents";
+- project or global instructions such as AGENTS.md/TEAM.md rules, "Sol leads", model
+  assignments, or a skill rule about who implements/reviews;
+- task size, complexity, multi-part structure, or the mere availability of this skill;
+- a previous session's request or another agent's prompt.
+
+For all of those, use the harness's built-in **subagent** tool inside the current session
+(with the requested model if appropriate), or do the work directly. Do not describe that as
+"team lead", do not create independent sessions, and do not cite project rules as
+authorization for them.
+
+If the user has not explicitly requested team-lead orchestration or independent reporting
+worker sessions:
 
 - do not adopt the team-lead role or describe yourself as leading workers;
 - do not create independent sessions or workers through `session.create`, `session.fork`,
@@ -37,10 +54,10 @@ If the user has not explicitly requested team-lead orchestration:
   session when that is sufficient and permitted; if delegation is unnecessary, do the work
   directly.
 
-If the user's intent is ambiguous, ask one brief clarifying question before spawning any
-independent sessions (for example: "Do you want separate worker sessions that report back, or
-ordinary subagents in this session?"). Do not ask when the user clearly requested ordinary
-subagents, direct work, or team-lead orchestration.
+When the user says only "supervise/lead/coordinate/delegate to Luna/Astra" or "use a
+subagent", default to ordinary subagent delegation without asking a team-lead question. Ask
+one brief clarifying question only if the user explicitly mentions separate/worker sessions
+but it is unclear whether they should report back to a lead.
 
 Workers inherit this boundary: they participate in the lead's explicit workflow for their
 assigned task but never take the team-lead role or create their own independent sessions.
@@ -63,7 +80,9 @@ agent context; project skills, overrides and permissions can differ across workt
   a worker, stop and report the blocker. Do not reconstruct cross-session protocols from
   memory or bypass a permission/limit.
 - Team-lead orchestration is strictly opt-in from the user; see **Explicit opt-in only**
-  above. Skill availability or activation is not user authorization.
+  above. Skill availability, skill activation, model/agent names, delegation verbs
+  ("lead/supervise/coordinate/delegate to X"), project instructions, and task size are not
+  user authorization.
 - Respect the user's permission choices, subagent-depth limits, and OpenCode's rule that
   `session.create` for independent sessions requires a user-requested workflow. Never bypass
   a refusal through raw HTTP or shell.
@@ -375,9 +394,11 @@ No acknowledgement needed.
 
 ## Pitfalls
 
-- **Never self-assign the team-lead role.** Without an explicit user request for team-lead
-  orchestration or independent reporting workers, do not spawn separate sessions, adopt a
-  worker ledger, or act as a team lead; use ordinary subagents or do the work directly.
+- **Never self-assign the team-lead role.** Without an explicit user request for the
+  team-lead role or independent reporting worker sessions, do not spawn separate sessions,
+  adopt a worker ledger, or act as a team lead. Requests to "lead/supervise/coordinate/delegate
+  to Luna/Astra", use a named model, or "use subagents" mean ordinary subagents in the current
+  session (or direct work), not separate worker sessions.
 - **No automatic completion reports for independent sessions.** Workers must send the explicit
   callback; if they fail, are awaiting permission/form, or ignore the contract, the lead must
   detect it from state rather than waiting forever.
